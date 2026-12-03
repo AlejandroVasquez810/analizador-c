@@ -1,6 +1,17 @@
 #include <stdio.h>
+#include <stdarg.h>
 
 static int errores = 0;
+
+static void error(int linea, const char *fmt, ...) {
+    va_list ap;
+    errores++;
+    printf("  [Error] Linea %d: ", linea);
+    va_start(ap, fmt);
+    vprintf(fmt, ap);
+    va_end(ap);
+    printf("\n");
+}
 
 int main(int argc, char *argv[]) {
     if (argc < 2) {
