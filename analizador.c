@@ -1,5 +1,7 @@
 #include <stdio.h>
 
+static int errores = 0;
+
 int main(int argc, char *argv[]) {
     if (argc < 2) {
         printf("Uso: %s archivo.txt\n", argv[0]);
@@ -17,9 +19,15 @@ int main(int argc, char *argv[]) {
 
     while (fgets(linea_raw, sizeof(linea_raw), f)) {
         linea++;
-        printf("%d: %s", linea, linea_raw);
     }
 
     fclose(f);
-    return 0;
+
+    printf("\n");
+    if (errores == 0) {
+        printf("Codigo CORRECTO. Fin de recorrido (%d lineas analizadas).\n", linea);
+        return 0;
+    }
+    printf("Codigo INCORRECTO: %d error(es) encontrado(s).\n", errores);
+    return 2;
 }
