@@ -12,7 +12,14 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    printf("Archivo abierto correctamente\n");
+    char linea_raw[1024];
+    int linea = 0;
+
+    while (fgets(linea_raw, sizeof(linea_raw), f)) {
+        linea++;
+        printf("%d: %s", linea, linea_raw);
+    }
+
     fclose(f);
     return 0;
 }
