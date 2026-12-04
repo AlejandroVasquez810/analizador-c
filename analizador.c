@@ -16,7 +16,7 @@ static void error(int linea, const char *fmt, ...) {
     printf("\n");
 }
 
-/* Copia la linea en dst, pero sin comentarios */
+/* Copia la linea en dst, sin comentarios y con cadenas reemplazadas por 0 */
 static void limpiar(const char *src, char *dst, int linea) {
     int i = 0, j = 0;
     while (src[i] && src[i] != '\n' && src[i] != '\r') {
@@ -35,6 +35,21 @@ static void limpiar(const char *src, char *dst, int linea) {
             en_comentario = 1;
             linea_comentario = linea;
             i += 2;
+            continue;
+        }
+        if (src[i] == '"' || src[i] == '\'') {
+            char comilla = src[i++];
+            int cerrada = 0;
+            while (src[i] && src[i] != '\n' && src[i] != '\r') {
+                if (src[i] == '\\' && src[i + 1]) { i += 2; continue; }
+                if (src[i] == comilla) { cerrada = 1; i++; break; }
+                i++;
+            }
+            if (!cerrada) {
+                if (comilla == '"') error(linea, "cadena de texto sin cerrar (falta \")");
+                else error(linea, "caracter sin cerrar (falta ')");
+            }
+            dst[j++] = '0';
             continue;
         }
         dst[j++] = src[i++];
