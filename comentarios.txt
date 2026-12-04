@@ -1,0 +1,6 @@
+#include <stdio.h>
+// comentario
+int main() { /* hola */ return 0; }
+/* multi
+linea */
+int x; // fin

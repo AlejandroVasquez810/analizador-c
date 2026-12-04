@@ -1,0 +1,4 @@
+int main() {
+/* sin cerrar
+return 0;
+}
