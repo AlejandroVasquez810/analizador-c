@@ -1,7 +1,21 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
+#include <ctype.h>
 
+#define MAX_ID 64
+
+/* ---- Tablas de palabras ---- */
+static const char *TIPOS[] = {"int", "float", "double", "char", "long",
+                              "short", "void", "unsigned", "signed", NULL};
+static const char *CLAVES[] = {"if", "else", "for", "while", "do", "switch",
+                               "case", "default", "break", "continue",
+                               "return", "sizeof", "const", "static", NULL};
+static const char *CONOCIDOS[] = {"printf", "scanf", "puts", "fgets", "fopen",
+                                  "fclose", "malloc", "free", "exit", "strlen",
+                                  "strcpy", "strcmp", "NULL", "EOF", NULL};
+
+static int depurar = 0;            /* 1 si se uso la opcion -d */
 static int errores = 0;
 static int en_comentario = 0;      /* 1 si estamos dentro de un bloque slash-asterisco */
 static int linea_comentario = 0;   /* linea donde se abrio */
@@ -14,6 +28,13 @@ typedef struct {
 
 static Delim pila[256];
 static int tope = 0;               /* cuantos elementos hay en la pila */
+
+/* Devuelve 1 si la palabra s esta en la tabla t */
+static int en_tabla(const char *t[], const char *s) {
+    for (int i = 0; t[i]; i++)
+        if (strcmp(t[i], s) == 0) return 1;
+    return 0;
+}
 
 static void error(int linea, const char *fmt, ...) {
     va_list ap;
@@ -52,11 +73,37 @@ static void cerrar(char c, int linea) {
               c, cierre(d.c), d.c, d.linea);
 }
 
-/* Recorre una linea ya limpia y revisa los delimitadores */
+/* Recorre una linea ya limpia: clasifica palabras y revisa delimitadores */
 static void analizar_linea(const char *s, int linea) {
-    for (int i = 0; s[i]; i++) {
-        if (s[i] == '(' || s[i] == '{' || s[i] == '[') abrir(s[i], linea);
-        else if (s[i] == ')' || s[i] == '}' || s[i] == ']') cerrar(s[i], linea);
+    int i = 0, n = (int)strlen(s);
+
+    while (i < n) {
+        char c = s[i];
+
+        /* identificadores y palabras reservadas */
+        if (isalpha((unsigned char)c) || c == '_') {
+            char id[MAX_ID];
+            int k = 0;
+            while (i < n && (isalnum((unsigned char)s[i]) || s[i] == '_')) {
+                if (k < MAX_ID - 1) id[k++] = s[i];
+                i++;
+            }
+            id[k] = '\0';
+
+            if (depurar) {
+                const char *tipo = "IDENTIFICADOR";
+                if (en_tabla(TIPOS, id))          tipo = "TIPO";
+                else if (en_tabla(CLAVES, id))    tipo = "PALABRA RESERVADA";
+                else if (en_tabla(CONOCIDOS, id)) tipo = "FUNCION CONOCIDA";
+                printf("   linea %d: %-17s %s\n", linea, tipo, id);
+            }
+            continue;
+        }
+
+        /* delimitadores */
+        if (c == '(' || c == '{' || c == '[') abrir(c, linea);
+        else if (c == ')' || c == '}' || c == ']') cerrar(c, linea);
+        i++;
     }
 }
 
@@ -113,7 +160,7 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    int depurar = (argc > 2 && strcmp(argv[2], "-d") == 0);
+    depurar = (argc > 2 && strcmp(argv[2], "-d") == 0);
 
     char linea_raw[1024];
     char limpia[1024];

@@ -1,0 +1,8 @@
+#include <stdio.h>
+int main() {
+    int total = 5;
+    if (total > 3) {
+        printf("hola");
+    }
+    return 0;
+}
