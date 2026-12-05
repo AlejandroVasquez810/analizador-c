@@ -6,6 +6,15 @@ static int errores = 0;
 static int en_comentario = 0;      /* 1 si estamos dentro de un bloque slash-asterisco */
 static int linea_comentario = 0;   /* linea donde se abrio */
 
+/* ---- Pila de delimitadores ---- */
+typedef struct {
+    char c;       /* el simbolo: ( { [ */
+    int linea;    /* en que linea se abrio */
+} Delim;
+
+static Delim pila[256];
+static int tope = 0;               /* cuantos elementos hay en la pila */
+
 static void error(int linea, const char *fmt, ...) {
     va_list ap;
     errores++;
@@ -14,6 +23,41 @@ static void error(int linea, const char *fmt, ...) {
     vprintf(fmt, ap);
     va_end(ap);
     printf("\n");
+}
+
+static char pareja(char c) {       /* ) -> (   } -> {   ] -> [ */
+    return c == ')' ? '(' : c == '}' ? '{' : '[';
+}
+
+static char cierre(char c) {       /* ( -> )   { -> }   [ -> ] */
+    return c == '(' ? ')' : c == '{' ? '}' : ']';
+}
+
+static void abrir(char c, int linea) {
+    if (tope < 256) {
+        pila[tope].c = c;
+        pila[tope].linea = linea;
+        tope++;
+    }
+}
+
+static void cerrar(char c, int linea) {
+    if (tope == 0) {
+        error(linea, "'%c' sin su '%c' correspondiente (falta abrir)", c, pareja(c));
+        return;
+    }
+    Delim d = pila[--tope];
+    if (d.c != pareja(c))
+        error(linea, "se encontro '%c' pero se esperaba '%c' (para el '%c' abierto en linea %d)",
+              c, cierre(d.c), d.c, d.linea);
+}
+
+/* Recorre una linea ya limpia y revisa los delimitadores */
+static void analizar_linea(const char *s, int linea) {
+    for (int i = 0; s[i]; i++) {
+        if (s[i] == '(' || s[i] == '{' || s[i] == '[') abrir(s[i], linea);
+        else if (s[i] == ')' || s[i] == '}' || s[i] == ']') cerrar(s[i], linea);
+    }
 }
 
 /* Copia la linea en dst, sin comentarios y con cadenas reemplazadas por 0 */
@@ -79,6 +123,7 @@ int main(int argc, char *argv[]) {
         linea++;
         limpiar(linea_raw, limpia, linea);
         if (depurar) printf("%d: [%s]\n", linea, limpia);
+        analizar_linea(limpia, linea);
     }
 
     fclose(f);
