@@ -131,6 +131,11 @@ int main(int argc, char *argv[]) {
     if (en_comentario)
         error(linea_comentario, "comentario /* abierto aqui nunca se cierra (falta */)");
 
+    while (tope > 0) {
+        Delim d = pila[--tope];
+        error(d.linea, "'%c' abierto aqui nunca se cierra (falta '%c')", d.c, cierre(d.c));
+    }
+
     printf("\n");
     if (errores == 0) {
         printf("Codigo CORRECTO. Fin de recorrido (%d lineas analizadas).\n", linea);
