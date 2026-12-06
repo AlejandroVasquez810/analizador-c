@@ -15,6 +15,22 @@ static const char *CONOCIDOS[] = {"printf", "scanf", "puts", "fgets", "fopen",
                                   "fclose", "malloc", "free", "exit", "strlen",
                                   "strcpy", "strcmp", "NULL", "EOF", NULL};
 
+/* ---- Tabla de variables ---- */
+#define MAX_VARS 512
+typedef struct {
+    char nombre[MAX_ID];
+    int nivel;        /* en que nivel de llaves { } se declaro */
+} Var;
+
+static Var vars[MAX_VARS];
+static int nvars = 0;
+static int llaves = 0;             /* cuantas { estan abiertas ahora */
+
+/* Banderas para saber si estamos declarando */
+static int esperando_nombre = 0;   /* acabamos de ver un tipo: viene un nombre */
+static int decl_activa = 0;        /* estamos dentro de una declaracion */
+static int decl_prof = 0;          /* profundidad de la pila al empezar la declaracion */
+
 static int depurar = 0;            /* 1 si se uso la opcion -d */
 static int errores = 0;
 static int en_comentario = 0;      /* 1 si estamos dentro de un bloque slash-asterisco */
@@ -46,6 +62,29 @@ static void error(int linea, const char *fmt, ...) {
     printf("\n");
 }
 
+/* Una variable declarada dentro de ( ) pertenece al bloque que sigue (parametros) */
+static int nivel_actual(void) {
+    int en_parentesis = (tope > 0 && pila[tope - 1].c == '(');
+    return llaves + (en_parentesis ? 1 : 0);
+}
+
+static void declarar(const char *n, int linea) {
+    int nivel = nivel_actual();
+    if (nvars < MAX_VARS) {
+        strncpy(vars[nvars].nombre, n, MAX_ID - 1);
+        vars[nvars].nombre[MAX_ID - 1] = '\0';
+        vars[nvars].nivel = nivel;
+        nvars++;
+    }
+    if (depurar)
+        printf("   linea %d: DECLARA %s (nivel %d)\n", linea, n, nivel);
+}
+
+/* Al cerrar una }, olvida las variables que eran de ese bloque */
+static void olvidar_vars(void) {
+    while (nvars > 0 && vars[nvars - 1].nivel > llaves) nvars--;
+}
+
 static char pareja(char c) {       /* ) -> (   } -> {   ] -> [ */
     return c == ')' ? '(' : c == '}' ? '{' : '[';
 }
@@ -60,6 +99,7 @@ static void abrir(char c, int linea) {
         pila[tope].linea = linea;
         tope++;
     }
+    if (c == '{') llaves++;
 }
 
 static void cerrar(char c, int linea) {
@@ -68,17 +108,23 @@ static void cerrar(char c, int linea) {
         return;
     }
     Delim d = pila[--tope];
+    if (d.c == '{') {
+        llaves--;
+        olvidar_vars();
+    }
     if (d.c != pareja(c))
         error(linea, "se encontro '%c' pero se esperaba '%c' (para el '%c' abierto en linea %d)",
               c, cierre(d.c), d.c, d.linea);
 }
 
-/* Recorre una linea ya limpia: clasifica palabras y revisa delimitadores */
+/* Recorre una linea ya limpia: clasifica palabras, declaraciones y delimitadores */
 static void analizar_linea(const char *s, int linea) {
     int i = 0, n = (int)strlen(s);
 
     while (i < n) {
         char c = s[i];
+
+        if (isspace((unsigned char)c)) { i++; continue; }
 
         /* identificadores y palabras reservadas */
         if (isalpha((unsigned char)c) || c == '_') {
@@ -90,19 +136,53 @@ static void analizar_linea(const char *s, int linea) {
             }
             id[k] = '\0';
 
-            if (depurar) {
-                const char *tipo = "IDENTIFICADOR";
-                if (en_tabla(TIPOS, id))          tipo = "TIPO";
-                else if (en_tabla(CLAVES, id))    tipo = "PALABRA RESERVADA";
-                else if (en_tabla(CONOCIDOS, id)) tipo = "FUNCION CONOCIDA";
-                printf("   linea %d: %-17s %s\n", linea, tipo, id);
+            if (en_tabla(TIPOS, id)) {
+                esperando_nombre = 1;
+                decl_activa = 1;
+                decl_prof = tope;
+                if (depurar) printf("   linea %d: TIPO              %s\n", linea, id);
+            } else if (en_tabla(CLAVES, id)) {
+                if (depurar) printf("   linea %d: PALABRA RESERVADA %s\n", linea, id);
+            } else if (en_tabla(CONOCIDOS, id)) {
+                if (depurar) printf("   linea %d: FUNCION CONOCIDA  %s\n", linea, id);
+            } else if (esperando_nombre) {
+                declarar(id, linea);
+                esperando_nombre = 0;
+            } else if (depurar) {
+                printf("   linea %d: IDENTIFICADOR     %s\n", linea, id);
             }
             continue;
         }
 
-        /* delimitadores */
-        if (c == '(' || c == '{' || c == '[') abrir(c, linea);
-        else if (c == ')' || c == '}' || c == ']') cerrar(c, linea);
+        /* numeros: se saltan completos (ej. 25, 2.5f, 0x1F) */
+        if (isdigit((unsigned char)c)) {
+            while (i < n && (isalnum((unsigned char)s[i]) || s[i] == '.')) i++;
+            continue;
+        }
+
+        /* simbolos */
+        switch (c) {
+            case '(': case '{': case '[':
+                abrir(c, linea);
+                esperando_nombre = 0;
+                if (c == '{') decl_activa = 0;
+                break;
+            case ')': case '}': case ']':
+                cerrar(c, linea);
+                esperando_nombre = 0;
+                break;
+            case ';':
+                esperando_nombre = 0;
+                decl_activa = 0;
+                break;
+            case '=':
+                esperando_nombre = 0;
+                break;
+            case ',':
+                /* int a, b;  -> despues de la coma viene otro nombre */
+                if (decl_activa && tope == decl_prof) esperando_nombre = 1;
+                break;
+        }
         i++;
     }
 }
