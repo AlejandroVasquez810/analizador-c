@@ -68,8 +68,19 @@ static int nivel_actual(void) {
     return llaves + (en_parentesis ? 1 : 0);
 }
 
+/* Busca si ya existe una variable con ese nombre en ese mismo nivel */
+static int existe_en_nivel(const char *n, int nivel) {
+    for (int i = 0; i < nvars; i++)
+        if (vars[i].nivel == nivel && strcmp(vars[i].nombre, n) == 0) return 1;
+    return 0;
+}
+
 static void declarar(const char *n, int linea) {
     int nivel = nivel_actual();
+    if (existe_en_nivel(n, nivel)) {
+        error(linea, "'%s' ya fue declarada anteriormente", n);
+        return;
+    }
     if (nvars < MAX_VARS) {
         strncpy(vars[nvars].nombre, n, MAX_ID - 1);
         vars[nvars].nombre[MAX_ID - 1] = '\0';
