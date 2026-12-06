@@ -10,10 +10,15 @@ static const char *TIPOS[] = {"int", "float", "double", "char", "long",
                               "short", "void", "unsigned", "signed", NULL};
 static const char *CLAVES[] = {"if", "else", "for", "while", "do", "switch",
                                "case", "default", "break", "continue",
-                               "return", "sizeof", "const", "static", NULL};
-static const char *CONOCIDOS[] = {"printf", "scanf", "puts", "fgets", "fopen",
-                                  "fclose", "malloc", "free", "exit", "strlen",
-                                  "strcpy", "strcmp", "NULL", "EOF", NULL};
+                               "return", "sizeof", "const", "static", "struct", "typedef",
+                               "enum", "union", "goto", NULL};
+static const char *CONOCIDOS[] = {"printf", "scanf", "puts", "gets", "fgets",
+                                  "fprintf", "fscanf", "fopen", "fclose",
+                                  "getchar", "putchar", "malloc", "calloc",
+                                  "realloc", "free", "exit", "atoi", "abs",
+                                  "sqrt", "pow", "strlen", "strcpy", "strcmp",
+                                  "strcat", "NULL", "EOF", "stdin", "stdout",
+                                  "stderr", "true", "false", NULL};
 
 /* ---- Tabla de variables ---- */
 #define MAX_VARS 512
@@ -66,6 +71,13 @@ static void error(int linea, const char *fmt, ...) {
 static int nivel_actual(void) {
     int en_parentesis = (tope > 0 && pila[tope - 1].c == '(');
     return llaves + (en_parentesis ? 1 : 0);
+}
+
+/* Busca si la variable existe en cualquier nivel visible */
+static int existe_var(const char *n) {
+    for (int i = 0; i < nvars; i++)
+        if (strcmp(vars[i].nombre, n) == 0) return 1;
+    return 0;
 }
 
 /* Busca si ya existe una variable con ese nombre en ese mismo nivel */
@@ -131,6 +143,7 @@ static void cerrar(char c, int linea) {
 /* Recorre una linea ya limpia: clasifica palabras, declaraciones y delimitadores */
 static void analizar_linea(const char *s, int linea) {
     int i = 0, n = (int)strlen(s);
+    int tras_acceso = 0;           /* 1 si viene despues de . o -> (campo de struct) */
 
     while (i < n) {
         char c = s[i];
@@ -147,7 +160,14 @@ static void analizar_linea(const char *s, int linea) {
             }
             id[k] = '\0';
 
-            if (en_tabla(TIPOS, id)) {
+            /* la palabra siguiente es un '(' ? entonces es una llamada */
+            int p = i;
+            while (p < n && isspace((unsigned char)s[p])) p++;
+            int es_llamada = (p < n && s[p] == '(');
+
+            if (tras_acceso) {
+                /* campo de una estructura: no se revisa */
+            } else if (en_tabla(TIPOS, id)) {
                 esperando_nombre = 1;
                 decl_activa = 1;
                 decl_prof = tope;
@@ -159,15 +179,19 @@ static void analizar_linea(const char *s, int linea) {
             } else if (esperando_nombre) {
                 declarar(id, linea);
                 esperando_nombre = 0;
+            } else if (!es_llamada && !existe_var(id)) {
+                error(linea, "variable '%s' no declarada", id);
             } else if (depurar) {
                 printf("   linea %d: IDENTIFICADOR     %s\n", linea, id);
             }
+            tras_acceso = 0;
             continue;
         }
 
         /* numeros: se saltan completos (ej. 25, 2.5f, 0x1F) */
         if (isdigit((unsigned char)c)) {
             while (i < n && (isalnum((unsigned char)s[i]) || s[i] == '.')) i++;
+            tras_acceso = 0;
             continue;
         }
 
@@ -193,7 +217,15 @@ static void analizar_linea(const char *s, int linea) {
                 /* int a, b;  -> despues de la coma viene otro nombre */
                 if (decl_activa && tope == decl_prof) esperando_nombre = 1;
                 break;
+            case '.':
+                tras_acceso = 1;
+                i++;
+                continue;
+            case '-':
+                if (s[i + 1] == '>') { tras_acceso = 1; i += 2; continue; }
+                break;
         }
+        tras_acceso = 0;
         i++;
     }
 }
@@ -261,6 +293,12 @@ int main(int argc, char *argv[]) {
         linea++;
         limpiar(linea_raw, limpia, linea);
         if (depurar) printf("%d: [%s]\n", linea, limpia);
+
+        /* las lineas #include / #define se revisan en el Paso 13 */
+        const char *t = limpia;
+        while (isspace((unsigned char)*t)) t++;
+        if (*t == '#') continue;
+
         analizar_linea(limpia, linea);
     }
 
