@@ -1,0 +1,26 @@
+int suma(int a, int b)
+{
+    return a + b;
+}
+int main() {
+    int a = 1;
+    int b = a +
+            2;
+    printf("%d %d",
+           a, b);
+    if (a > 0)
+        b = 3;
+    else
+        b = 4;
+    switch (a) {
+        case 1:
+            b = 5;
+            break;
+        default:
+            b = 6;
+    }
+    do {
+        a = a + 1;
+    } while (a < 3);
+    return 0;
+}

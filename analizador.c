@@ -292,6 +292,39 @@ static void limpiar(const char *src, char *dst, int linea) {
     dst[j] = '\0';
 }
 
+/* Revisa si a una linea ya limpia le falta el ; al final */
+static void revisar_punto_coma(const char *s, int linea) {
+    int n = (int)strlen(s);
+    while (n > 0 && isspace((unsigned char)s[n - 1])) n--;
+    if (n == 0) return;                          /* linea vacia */
+
+    char ult = s[n - 1];
+    if (strchr(";{},:([", ult)) return;          /* terminaciones validas */
+    if (strchr("+-*/%=<>&|^!?", ult)) return;    /* la instruccion sigue abajo */
+    if (tope > 0 && pila[tope - 1].c != '{') return;   /* dentro de ( o [ abiertos */
+
+    /* primera palabra de la linea */
+    char w[MAX_ID] = "";
+    int i = 0, k = 0;
+    while (isspace((unsigned char)s[i])) i++;
+    while (isalnum((unsigned char)s[i]) || s[i] == '_') {
+        if (k < MAX_ID - 1) w[k++] = s[i];
+        i++;
+    }
+    w[k] = '\0';
+
+    /* estas palabras abren un bloque o una condicion: no llevan ; */
+    if (strcmp(w, "if") == 0 || strcmp(w, "for") == 0 ||
+        strcmp(w, "while") == 0 || strcmp(w, "switch") == 0 ||
+        strcmp(w, "else") == 0 || strcmp(w, "do") == 0 ||
+        strcmp(w, "case") == 0 || strcmp(w, "default") == 0) return;
+
+    /* encabezado de funcion:  int main()   (tipo + parentesis, sin '=') */
+    if (en_tabla(TIPOS, w) && ult == ')' && strchr(s, '(') && !strchr(s, '=')) return;
+
+    error(linea, "falta ';' al final de la instruccion");
+}
+
 int main(int argc, char *argv[]) {
     if (argc < 2) {
         printf("Uso: %s archivo.txt [-d]\n", argv[0]);
@@ -321,6 +354,7 @@ int main(int argc, char *argv[]) {
         if (*t == '#') continue;
 
         analizar_linea(limpia, linea);
+        revisar_punto_coma(limpia, linea);
     }
 
     fclose(f);
