@@ -1,0 +1,11 @@
+#include <stdio.h>
+int suma(int a, int b) {
+    return a + b;
+}
+int main() {
+    int r;
+    r = suma(1, 2);
+    r = calcular(r);
+    printf("%d", r);
+    return 0;
+}

@@ -179,8 +179,9 @@ static void analizar_linea(const char *s, int linea) {
             } else if (esperando_nombre) {
                 declarar(id, linea);
                 esperando_nombre = 0;
-            } else if (!es_llamada && !existe_var(id)) {
-                error(linea, "variable '%s' no declarada", id);
+            } else if (!existe_var(id)) {
+                if (es_llamada) error(linea, "funcion '%s' no declarada", id);
+                else            error(linea, "variable '%s' no declarada", id);
             } else if (depurar) {
                 printf("   linea %d: IDENTIFICADOR     %s\n", linea, id);
             }
