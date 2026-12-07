@@ -189,9 +189,23 @@ static void analizar_linea(const char *s, int linea) {
             continue;
         }
 
-        /* numeros: se saltan completos (ej. 25, 2.5f, 0x1F) */
+        /* numeros: se leen completos (ej. 25, 2.5f, 0x1F) y se validan */
         if (isdigit((unsigned char)c)) {
-            while (i < n && (isalnum((unsigned char)s[i]) || s[i] == '.')) i++;
+            char num[MAX_ID];
+            int k = 0, hex = 0, puntos = 0, malo = 0;
+            if (c == '0' && (s[i + 1] == 'x' || s[i + 1] == 'X')) hex = 1;
+            while (i < n && (isalnum((unsigned char)s[i]) || s[i] == '.')) {
+                if (k < MAX_ID - 1) num[k++] = s[i];
+                i++;
+            }
+            num[k] = '\0';
+            for (int q = 0; num[q]; q++) {
+                if (num[q] == '.') puntos++;
+                else if (isalpha((unsigned char)num[q]) && !hex &&
+                         !strchr("fFlLuUeE", num[q])) malo = 1;
+            }
+            if (malo || puntos > 1 || (hex && puntos > 0))
+                error(linea, "numero mal formado: '%s'", num);
             tras_acceso = 0;
             continue;
         }
@@ -225,6 +239,12 @@ static void analizar_linea(const char *s, int linea) {
             case '-':
                 if (s[i + 1] == '>') { tras_acceso = 1; i += 2; continue; }
                 break;
+            case '+': case '*': case '/': case '%': case '<': case '>':
+            case '!': case '&': case '|': case '^': case '~': case '?':
+            case ':':
+                break;                      /* operadores validos */
+            default:
+                error(linea, "caracter no valido '%c'", c);
         }
         tras_acceso = 0;
         i++;

@@ -1,0 +1,8 @@
+int main() {
+    int x = 5;
+    x = x + @;
+    int y = 12abc;
+    float z = 1.2.3;
+    int w = $x;
+    return 0;
+}
