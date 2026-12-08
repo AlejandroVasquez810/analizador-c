@@ -36,6 +36,7 @@ static int esperando_nombre = 0;   /* acabamos de ver un tipo: viene un nombre *
 static int decl_activa = 0;        /* estamos dentro de una declaracion */
 static int decl_prof = 0;          /* profundidad de la pila al empezar la declaracion */
 
+static int hay_main = 0;           /* 1 si se encontro la funcion main */
 static int depurar = 0;            /* 1 si se uso la opcion -d */
 static int errores = 0;
 static int en_comentario = 0;      /* 1 si estamos dentro de un bloque slash-asterisco */
@@ -177,6 +178,7 @@ static void analizar_linea(const char *s, int linea) {
             } else if (en_tabla(CONOCIDOS, id)) {
                 if (depurar) printf("   linea %d: FUNCION CONOCIDA  %s\n", linea, id);
             } else if (esperando_nombre) {
+                if (strcmp(id, "main") == 0) hay_main = 1;
                 declarar(id, linea);
                 esperando_nombre = 0;
             } else if (!existe_var(id)) {
@@ -415,6 +417,9 @@ int main(int argc, char *argv[]) {
         Delim d = pila[--tope];
         error(d.linea, "'%c' abierto aqui nunca se cierra (falta '%c')", d.c, cierre(d.c));
     }
+
+    if (!hay_main)
+        error(linea, "no se encontro la funcion 'main'");
 
     printf("\n");
     if (errores == 0) {
