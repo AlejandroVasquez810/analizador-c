@@ -2,7 +2,7 @@
 
 Proyecto de la materia **Lenguajes y Autómatas II** (evaluación del 2.º parcial).
 
-Autor: TU NOMBRE
+Autor: alejandro_vasquez
 
 ## ¿Qué hace?
 
