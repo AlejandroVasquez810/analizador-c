@@ -1,0 +1,9 @@
+#include <stdio.h>
+#include "mi.h"
+#define PI 3.14
+#define MAX 100
+int main() {
+    float r = PI * 2;
+    int m = MAX;
+    return 0;
+}

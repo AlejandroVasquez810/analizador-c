@@ -1,0 +1,11 @@
+#include stdio.h
+#include <stdio.h
+#inclde <stdlib.h>
+#define
+#include <stdlib.h>
+#define PI 3.14
+#include "mi.h"
+int main() {
+    float r = PI;
+    return 0;
+}

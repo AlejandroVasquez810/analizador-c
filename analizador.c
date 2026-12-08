@@ -292,6 +292,52 @@ static void limpiar(const char *src, char *dst, int linea) {
     dst[j] = '\0';
 }
 
+/* Revisa una linea de directiva (#include, #define...). s apunta al '#' */
+static void revisar_directiva(const char *s, int linea) {
+    s++;                                         /* salta el '#' */
+    while (isspace((unsigned char)*s)) s++;
+
+    char dir[MAX_ID];
+    int k = 0;
+    while (isalpha((unsigned char)*s)) {
+        if (k < MAX_ID - 1) dir[k++] = *s;
+        s++;
+    }
+    dir[k] = '\0';
+    while (isspace((unsigned char)*s)) s++;
+
+    if (strcmp(dir, "include") == 0) {
+        int ok = 0;
+        if (*s == '<') {
+            const char *fin = strchr(s, '>');
+            ok = (fin != NULL && fin > s + 1);   /* <algo> con algo adentro */
+        } else if (*s == '0') {
+            ok = 1;                              /* "archivo.h" ya se limpio a 0 */
+        }
+        if (!ok)
+            error(linea, "#include mal escrito (use <archivo.h> o \"archivo.h\")");
+    } else if (strcmp(dir, "define") == 0) {
+        if (isalpha((unsigned char)*s) || *s == '_') {
+            char nombre[MAX_ID];
+            k = 0;
+            while (isalnum((unsigned char)*s) || *s == '_') {
+                if (k < MAX_ID - 1) nombre[k++] = *s;
+                s++;
+            }
+            nombre[k] = '\0';
+            declarar(nombre, linea);             /* asi PI no sale como "no declarada" */
+        } else {
+            error(linea, "#define necesita un nombre");
+        }
+    } else if (strcmp(dir, "ifdef") == 0 || strcmp(dir, "ifndef") == 0 ||
+               strcmp(dir, "endif") == 0 || strcmp(dir, "undef") == 0 ||
+               strcmp(dir, "pragma") == 0) {
+        /* directivas validas que no se revisan mas */
+    } else {
+        error(linea, "directiva de preprocesador desconocida: '#%s'", dir);
+    }
+}
+
 /* Revisa si a una linea ya limpia le falta el ; al final */
 static void revisar_punto_coma(const char *s, int linea) {
     int n = (int)strlen(s);
@@ -348,10 +394,13 @@ int main(int argc, char *argv[]) {
         limpiar(linea_raw, limpia, linea);
         if (depurar) printf("%d: [%s]\n", linea, limpia);
 
-        /* las lineas #include / #define se revisan en el Paso 13 */
+        /* las lineas que empiezan con # son directivas del preprocesador */
         const char *t = limpia;
         while (isspace((unsigned char)*t)) t++;
-        if (*t == '#') continue;
+        if (*t == '#') {
+            revisar_directiva(t, linea);
+            continue;
+        }
 
         analizar_linea(limpia, linea);
         revisar_punto_coma(limpia, linea);
