@@ -37,12 +37,6 @@ gcc analizador.c -o analizador
 ./analizador pruebas/correcto.txt
 ```
 
-Para ver cómo el programa clasifica cada palabra (tipos, palabras reservadas,
-declaraciones...), agrega la opción `-d`:
-
-```bash
-./analizador pruebas/variables.txt -d
-```
 
 Para correr **todas** las pruebas de una vez:
 
