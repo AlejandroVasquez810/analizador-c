@@ -1,0 +1,14 @@
+#include <stdio.h>
+
+int main() {
+    int x = 5
+    int y = 10;
+    z = x + y;
+    printf("Total: %d", z;
+    char *s = "hola;
+    int w = 12abc;
+    resultado = calcular(x);
+    if (x > 3) {
+        y = y + @;
+    return 0;
+}
